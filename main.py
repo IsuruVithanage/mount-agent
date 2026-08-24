@@ -1,7 +1,50 @@
 import http.server
 import json
+import os
 
 PORT = 8000
+
+# Names the platform injects for a "Platform-hosted" agent's LLM configuration
+# (Configure -> + Add LLM Configuration -> Step 3: Set Environment Variable
+# Names). These are the auto-generated defaults for the "openai" provider
+# template. If you renamed them in the console, update the two lines below
+# to match.
+LLM_URL_VAR = "OPENAI_URL"
+LLM_API_KEY_VAR = "OPENAI_API_KEY"
+
+# The provider's model routing is configured on the LLM Service Provider
+# itself; the docs' own example cURL passes an empty model string. Override
+# with LLM_MODEL if your provider needs a specific value.
+MODEL = os.environ.get("LLM_MODEL", "")
+
+
+def call_llm(message: str) -> str:
+    url = os.environ.get(LLM_URL_VAR)
+    api_key = os.environ.get(LLM_API_KEY_VAR)
+
+    if not url or not api_key:
+        return (
+            f"No LLM provider is bound to this agent yet (missing {LLM_URL_VAR} / "
+            f"{LLM_API_KEY_VAR}). In the console: Agent -> Configure -> "
+            f"+ Add LLM Configuration, select a provider, and save."
+        )
+
+    # Per guides/configure-agent-llm-configuration.mdx: the gateway authenticates
+    # via a custom "API-Key" header, not the OpenAI SDK's default Authorization
+    # Bearer header — clear it explicitly.
+    from openai import OpenAI
+
+    client = OpenAI(
+        base_url=url,
+        api_key="",
+        default_headers={"API-Key": api_key, "Authorization": ""},
+    )
+
+    completion = client.chat.completions.create(
+        model=MODEL,
+        messages=[{"role": "user", "content": message}],
+    )
+    return completion.choices[0].message.content
 
 
 class ChatHandler(http.server.BaseHTTPRequestHandler):
@@ -15,8 +58,12 @@ class ChatHandler(http.server.BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(length) or b"{}")
         message = body.get("message", "")
 
-        response = {"response": f"echo: {message}"}
-        payload = json.dumps(response).encode()
+        try:
+            reply = call_llm(message)
+        except Exception as exc:  # surface the failure in the chat reply for easy debugging
+            reply = f"LLM call failed: {exc}"
+
+        payload = json.dumps({"response": reply}).encode()
 
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
