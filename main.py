@@ -32,11 +32,18 @@ def call_llm(message: str) -> str:
     # Per guides/configure-agent-llm-configuration.mdx: the gateway authenticates
     # via a custom "API-Key" header, not the OpenAI SDK's default Authorization
     # Bearer header — clear it explicitly.
+    #
+    # NOTE: the doc's snippet passes api_key="" here. That fails at runtime on
+    # current openai SDK versions (verified on 3.3.1) with "Missing credentials.
+    # Please pass an `api_key` ...", because the SDK rejects a falsy api_key
+    # before any request leaves the process. A non-empty placeholder is required.
+    # Its value is never sent: default_headers below blanks the Authorization
+    # header the SDK would otherwise build from it.
     from openai import OpenAI
 
     client = OpenAI(
         base_url=url,
-        api_key="",
+        api_key="unused-gateway-auth-uses-api-key-header",
         default_headers={"API-Key": api_key, "Authorization": ""},
     )
 
