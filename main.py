@@ -12,10 +12,14 @@ PORT = 8000
 LLM_URL_VAR = "OPENAI_URL"
 LLM_API_KEY_VAR = "OPENAI_API_KEY"
 
-# The provider's model routing is configured on the LLM Service Provider
-# itself; the docs' own example cURL passes an empty model string. Override
-# with LLM_MODEL if your provider needs a specific value.
-MODEL = os.environ.get("LLM_MODEL", "")
+# A real model name is REQUIRED. The gateway proxies straight through to the
+# upstream provider (here https://api.openai.com/v1), so the model parameter is
+# forwarded verbatim and the upstream decides. The doc's example cURL in
+# guides/configure-agent-llm-configuration.mdx passes "model": "" — that is
+# rejected upstream with:
+#   400 - you must provide a model parameter
+# Override with the LLM_MODEL env var to use a different model.
+MODEL = os.environ.get("LLM_MODEL", "gpt-4o-mini")
 
 
 def call_llm(message: str) -> str:
