@@ -1,29 +1,18 @@
-import http.server
-import json
+"""Programmatic entrypoint for the IT helpdesk agent.
 
-PORT = 8000
+Used as the AM build's run command: ``python main.py``.
+"""
+
+from __future__ import annotations
+
+import uvicorn
+
+from app import app
 
 
-class ChatHandler(http.server.BaseHTTPRequestHandler):
-    def do_POST(self):
-        if self.path != "/chat":
-            self.send_response(404)
-            self.end_headers()
-            return
-
-        length = int(self.headers.get("Content-Length", 0))
-        body = json.loads(self.rfile.read(length) or b"{}")
-        message = body.get("message", "")
-
-        response = {"response": f"echo: {message}"}
-        payload = json.dumps(response).encode()
-
-        self.send_response(200)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(payload)))
-        self.end_headers()
-        self.wfile.write(payload)
+def main() -> None:
+    uvicorn.run(app, host="0.0.0.0", port=8000)
 
 
 if __name__ == "__main__":
-    http.server.HTTPServer(("0.0.0.0", PORT), ChatHandler).serve_forever()
+    main()
